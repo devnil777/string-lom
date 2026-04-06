@@ -813,6 +813,7 @@ class BlockApp {
         const blocks = this.chain.map(block => ({
             type: block.type,
             params: { ...block.params },
+            enabled: block.enabled !== false,
             manualRun: block.manualRun === true
         }));
         const sel = document.getElementById('final-delimiter-select');
@@ -845,6 +846,7 @@ class BlockApp {
                 id: this.genId(),
                 type: blockData.type,
                 params: blockData.params || {},
+                enabled: blockData.enabled !== false,
                 manualRun: blockData.manualRun === true,
                 value: blockData.type === 'source' ? currentSourceValue : null
             };
@@ -1173,6 +1175,7 @@ class BlockApp {
             id: id,
             type: type,
             params: type === 'source' ? { delimiter: '\\n' } : {},
+            enabled: true,
             manualRun: toolDef ? toolDef.manualRun === true : false,
             value: type === 'source' ? (localStorage.getItem('strings_last_source') || defaultSourceText) : null
         };
@@ -1530,6 +1533,9 @@ class BlockApp {
 
         const el = document.createElement('div');
         el.className = `block ${isSource ? 'source-block' : 'process-block'}`;
+        if (block.enabled === false && !isSource) {
+            el.classList.add('disabled-block');
+        }
         el.dataset.index = index;
         if (canDrag) el.classList.add('draggable');
 
@@ -1547,8 +1553,25 @@ class BlockApp {
 
         const title = document.createElement('div');
         title.className = 'block-title';
+        
+        let headerPrefix = '';
+        if (!isSource) {
+            headerPrefix = `<input type="checkbox" class="block-enable-checkbox" ${block.enabled !== false ? 'checked' : ''} title="${i18n.t('enable_block')}">`;
+        }
+        
         const badgeHtml = isSource ? '' : `<span class="badge">#${index}</span>`;
-        title.innerHTML = `<i class="${toolDef.icon}"></i> <span>${isSource ? toolDef.title : i18n.t(toolDef.title)}</span> ${badgeHtml}`;
+        title.innerHTML = `${headerPrefix}<i class="${toolDef.icon}"></i> <span>${isSource ? toolDef.title : i18n.t(toolDef.title)}</span> ${badgeHtml}`;
+
+        if (!isSource) {
+            const cb = title.querySelector('.block-enable-checkbox');
+            cb.onclick = (e) => e.stopPropagation();
+            cb.onchange = (e) => {
+                block.enabled = e.target.checked;
+                this.runChain();
+                this.reRenderAll();
+                this.isModified = true;
+            };
+        }
 
         const actions = document.createElement('div');
         actions.className = 'block-actions';
@@ -1724,6 +1747,14 @@ class BlockApp {
                 toolDef.params.forEach(param => {
                     const grp = document.createElement('div');
                     grp.className = 'form-group';
+                    if (param.type === 'static') {
+                        const staticEl = document.createElement('div');
+                        staticEl.className = 'param-static-text';
+                        staticEl.innerHTML = i18n.t(param.label);
+                        pGrid.appendChild(staticEl);
+                        return;
+                    }
+
                     const lbl = document.createElement('label');
                     lbl.textContent = i18n.t(param.label);
                     grp.appendChild(lbl);
@@ -1869,6 +1900,11 @@ class BlockApp {
         for (let i = 0; i < this.chain.length; i++) {
             const block = this.chain[i];
             const statsDiv = document.getElementById(`stats-${block.id}`);
+
+            if (block.enabled === false && block.type !== 'source') {
+                if (statsDiv) statsDiv.innerHTML = `<span class="badge" style="background:var(--gray-light); color:var(--dark)">${i18n.t('block_disabled') || 'Disabled'}</span>`;
+                continue;
+            }
 
             if (block.type === 'source') {
                 const delimParam = block.params.delimiter;

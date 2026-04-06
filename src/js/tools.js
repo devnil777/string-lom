@@ -230,22 +230,72 @@ const TOOLS = [
         description: 'tool_filter_desc',
         long_description: 'tool_filter_long_desc',
         params: [
+            {
+                id: 'mode', type: 'select', label: 'tool_sort_mode', options: [
+                    { v: 'contains', l: 'tool_filter_contains' },
+                    { v: 'not_contains', l: 'tool_filter_not_contains' },
+                    { v: 'starts', l: 'tool_filter_starts' },
+                    { v: 'ends', l: 'tool_filter_ends' },
+                    { v: 'not_empty', l: 'tool_filter_not_empty' },
+                    { v: 'regex', l: 'tool_filter_regex_mode' }
+                ], value: 'contains'
+            },
             { id: 'query', type: 'text', label: 'tool_filter_query', value: '' },
-            { id: 'mode', type: 'select', label: 'tool_sort_mode', options: [{ v: 'contains', l: 'tool_filter_contains' }, { v: 'not_contains', l: 'tool_filter_not_contains' }, { v: 'starts', l: 'tool_filter_starts' }, { v: 'ends', l: 'tool_filter_ends' }], value: 'contains' }
+            { id: 'caseInsensitive', type: 'checkbox', label: 'tool_filter_case', value: true },
+            { id: 'multi', type: 'checkbox', label: 'tool_filter_multi', value: false }
         ],
         process: (lines, params) => {
-            const q = (params.query || '').toLowerCase();
+            const mode = params.mode;
+            const isCaseInsensitive = params.caseInsensitive;
+            const isMulti = params.multi && ['contains', 'not_contains', 'starts', 'ends'].includes(mode);
+
+            let queries = [];
+            if (isMulti) {
+                queries = (params.query || '').split(';').map(q => q.trim()).filter(q => q !== '');
+            } else {
+                queries = [(params.query || '')];
+            }
+
+            const getValuesToMatch = (q) => isCaseInsensitive ? q.toLowerCase() : q;
+
+            let regex = null;
+            if (mode === 'regex') {
+                try {
+                    regex = new RegExp(params.query || '', isCaseInsensitive ? 'i' : '');
+                } catch (e) {
+                    return { result: [e.message], error: true };
+                }
+            }
 
             const res = lines.filter(item => {
-                const val = item.toLowerCase();
-                if (params.mode === 'contains') return val.includes(q);
-                if (params.mode === 'not_contains') return !val.includes(q);
-                if (params.mode === 'starts') return val.startsWith(q);
-                if (params.mode === 'ends') return val.endsWith(q);
+                const val = isCaseInsensitive ? item.toLowerCase() : item;
+
+                if (mode === 'not_empty') {
+                    return item.trim() !== '';
+                }
+
+                if (mode === 'regex') {
+                    return regex.test(item);
+                }
+
+                if (isMulti) {
+                    const matchQueries = queries.map(getValuesToMatch);
+                    if (mode === 'contains') return matchQueries.some(q => val.includes(q));
+                    if (mode === 'not_contains') return !matchQueries.some(q => val.includes(q));
+                    if (mode === 'starts') return matchQueries.some(q => val.startsWith(q));
+                    if (mode === 'ends') return matchQueries.some(q => val.endsWith(q));
+                } else {
+                    const q = getValuesToMatch(queries[0]);
+                    if (mode === 'contains') return val.includes(q);
+                    if (mode === 'not_contains') return !val.includes(q);
+                    if (mode === 'starts') return val.startsWith(q);
+                    if (mode === 'ends') return val.endsWith(q);
+                }
+
                 return true;
             });
 
-            return { result: res.length ? res : ['(empty)'], stats: { matched: res.length, removed: lines.length - res.length } };
+            return { result: res.length ? res : [], stats: { matched: res.length, removed: lines.length - res.length } };
         }
     },
     {
@@ -470,13 +520,13 @@ const TOOLS = [
         params: [
             { id: 'prefix', type: 'text', label: 'tool_join_prefix', value: '' },
             { id: 'delimiter', type: 'delimiter', label: 'tool_compare_delimiter', value: ', ' },
-            { id: 'lastDelimiter', type: 'delimiter', label: 'tool_join_last_delimiter', value: ' and ' },
+            { id: 'lastDelimiter', type: 'delimiter', label: 'tool_join_last_delimiter', value: i18n.t('tool_join_and') },
             { id: 'suffix', type: 'text', label: 'tool_join_suffix', value: '' }
         ],
         process: (lines, params) => {
             if (lines.length === 0) return { result: [''], stats: { count: 0 } };
             let res = '';
-            const lastDelim = params.lastDelimiter === ' and ' ? i18n.t('tool_join_and') : resolveDelimiter(params, 'lastDelimiter', '');
+            const lastDelim = resolveDelimiter(params, 'lastDelimiter', '');
             if (lines.length === 1) {
                 res = (params.prefix || '') + lines[0] + (params.suffix || '');
             } else {
@@ -537,18 +587,30 @@ const TOOLS = [
         title: 'tool_template_title',
         icon: 'fas fa-terminal',
         description: 'tool_template_desc',
-        long_description: 'tool_template_long_desc',
         params: [
-            { id: 'tpl', type: 'textarea', label: 'tool_template_tpl', value: '{% for line in lines %}\n- {{ line }}\n{% endfor %}' }
+            { id: 'tpl', type: 'textarea', label: 'tool_template_tpl', value: '{{ index }}. {{ line }}' },
+            { id: 'forEach', type: 'checkbox', label: 'tool_common_forEach', value: true },
+            { id: 'hint', type: 'static', label: 'tool_template_hint' }
         ],
         help: 'https://mozilla.github.io/nunjucks/templating.html',
         process: (lines, params) => {
             try {
-                const res = nunjucks.renderString(params.tpl || '', {
-                    body: lines.join('\n'),
-                    lines: lines
-                });
-                return { result: res.split('\n'), stats: { length: res.length } };
+                if (params.forEach) {
+                    const res = lines.map((line, i) => {
+                        return nunjucks.renderString(params.tpl || '', {
+                            line: line,
+                            index: i,
+                            lines: lines
+                        });
+                    });
+                    return { result: res, stats: { count: res.length } };
+                } else {
+                    const res = nunjucks.renderString(params.tpl || '', {
+                        lines: lines,
+                        index: 0
+                    });
+                    return { result: res.split('\n'), stats: { length: res.length } };
+                }
             } catch (e) {
                 return { result: [e.message], error: true };
             }
@@ -559,21 +621,30 @@ const TOOLS = [
         title: 'tool_js_function_title',
         icon: 'fas fa-code',
         description: 'tool_js_function_desc',
-        long_description: 'tool_js_function_long_desc',
         params: [
-            { id: 'code', type: 'textarea', label: 'tool_js_function_code', value: 'return line.toUpperCase();' }
+            { id: 'code', type: 'textarea', label: 'tool_js_function_code', value: 'return index + ". " + line.toUpperCase();' },
+            { id: 'forEach', type: 'checkbox', label: 'tool_common_forEach', value: true },
+            { id: 'hint', type: 'static', label: 'tool_js_function_hint' }
         ],
         process: (lines, params) => {
             try {
-                const fn = new Function('line', params.code || 'return line');
-                const res = lines.map(l => {
-                    try {
-                        return fn(l);
-                    } catch (e) {
-                        return `[Error: ${e.message}]`;
-                    }
-                });
-                return { result: res, stats: { count: res.length } };
+                if (params.forEach) {
+                    const fn = new Function('line', 'index', 'lines', params.code || 'return line');
+                    const res = lines.map((l, idx) => {
+                        try {
+                            const val = fn(l, idx, lines);
+                            return val === undefined ? '' : val;
+                        } catch (e) {
+                            return `[Error: ${e.message}]`;
+                        }
+                    });
+                    return { result: res, stats: { count: res.length } };
+                } else {
+                    const fn = new Function('lines', 'index', params.code || 'return lines.join("\\n")');
+                    const res = fn(lines, 0);
+                    const finalRes = Array.isArray(res) ? res : (res ? String(res).split('\n') : []);
+                    return { result: finalRes, stats: { count: finalRes.length } };
+                }
             } catch (e) {
                 return { result: [`${i18n.t('tool_js_function_compilation_error')}${e.message}`], error: true };
             }

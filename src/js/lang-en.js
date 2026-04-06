@@ -97,6 +97,8 @@ var LANG_EN = {
     enter_chain_name: "Enter a name for this chain:",
     rename_title: "Click to rename (Alt + R)",
     chain_name_placeholder: "Chain name...",
+    enable_block: "Enable Block",
+    block_disabled: "Disabled",
 
     // Categories
     cat_search_clean: "Search and Clean",
@@ -156,6 +158,10 @@ var LANG_EN = {
     tool_filter_not_contains: "Does not contain",
     tool_filter_starts: "Starts with",
     tool_filter_ends: "Ends with",
+    tool_filter_not_empty: "Not empty (+trim)",
+    tool_filter_regex_mode: "Regular expression",
+    tool_filter_case: "Ignore case",
+    tool_filter_multi: "Multiple values (delimiter ;)",
 
     tool_csv_title: "CSV Parser",
     tool_csv_desc: "Convert CSV to text by template",
@@ -223,12 +229,15 @@ var LANG_EN = {
     tool_add_line_end: "Last line",
 
     tool_template_title: "Templatizer (Nunjucks)",
-    tool_template_desc: "Generation by template (body and lines available)",
-    tool_template_tpl: "Nunjucks template (body and lines available)",
+    tool_template_desc: "Nunjucks template generation (mode: per-line or for the whole list)",
+    tool_template_tpl: "Template",
+    tool_common_forEach: "For each line",
+    tool_template_hint: "<b>Per line (YES):</b> variables <b>line</b> (text), <b>index</b> (0, 1, 2...), <b>lines</b> (all lines).<br><b>Global (NO):</b> variable <b>lines</b> (array) and <b>index</b> (always 0).",
 
     tool_js_function_title: "Function (JS)",
-    tool_js_function_desc: "Custom JS code for each line processing (argument 'line')",
-    tool_js_function_code: "Function code (argument 'line')",
+    tool_js_function_desc: "Custom JS code (mode: per-line or for the whole list)",
+    tool_js_function_code: "Function code",
+    tool_js_function_hint: "<b>Per line (YES):</b> arguments <b>line</b>, <b>index</b>, <b>lines</b>.<br><b>Global (NO):</b> arguments <b>lines</b>, <b>index</b> (0).",
     tool_js_function_compilation_error: "Compilation error: ",
 
     tool_shuffle_title: "Random Shuffle",

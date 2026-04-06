@@ -97,6 +97,8 @@ var LANG_RU = {
     enter_chain_name: "Введите название для этой цепочки:",
     rename_title: "Нажмите, чтобы переименовать (Alt + R)",
     chain_name_placeholder: "Название цепочки...",
+    enable_block: "Включить блок",
+    block_disabled: "Отключен",
 
     // Categories
     cat_search_clean: "Поиск и очистка",
@@ -156,6 +158,10 @@ var LANG_RU = {
     tool_filter_not_contains: "Не содержит",
     tool_filter_starts: "Начинается с",
     tool_filter_ends: "Заканчивается на",
+    tool_filter_not_empty: "Не пустые (+trim)",
+    tool_filter_regex_mode: "Регулярное выражение",
+    tool_filter_case: "Игнорировать регистр",
+    tool_filter_multi: "Несколько значений (через ; )",
 
     tool_csv_title: "CSV Парсер",
     tool_csv_desc: "Преобразование CSV в текст по шаблону",
@@ -223,12 +229,15 @@ var LANG_RU = {
     tool_add_line_end: "Последняя строка",
 
     tool_template_title: "Шаблонизатор (Nunjucks)",
-    tool_template_desc: "Генерация по шаблону (доступны body и lines)",
-    tool_template_tpl: "Шаблон Nunjucks (доступны body и lines)",
+    tool_template_desc: "Генерация по шаблону (nunjucks; режим 'для каждой строки' или для всего списка)",
+    tool_template_tpl: "Шаблон",
+    tool_common_forEach: "Для каждой строки",
+    tool_template_hint: "<b>При каждой строке (YES):</b> доступны <b>line</b> (текст), <b>index</b> (0, 1, 2...), <b>lines</b> (все строки).<br><b>Для всего списка (NO):</b> доступны <b>lines</b> (массив) и <b>index</b> (всегда 0).",
 
     tool_js_function_title: "Функция (JS)",
-    tool_js_function_desc: "Свой JS код для обработки каждой строки",
-    tool_js_function_code: "Код функции (аргумент line)",
+    tool_js_function_desc: "Свой JS код (режим 'для каждой строки' или для всего списка)",
+    tool_js_function_code: "Код функции",
+    tool_js_function_hint: "<b>При каждой строке (YES):</b> аргументы <b>line</b>, <b>index</b>, <b>lines</b>.<br><b>Для всего списка (NO):</b> аргументы <b>lines</b>, <b>index</b> (0).",
     tool_js_function_compilation_error: "Ошибка компиляции: ",
 
     tool_shuffle_title: "Случайная сортировка",
