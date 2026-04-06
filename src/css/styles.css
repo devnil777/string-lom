@@ -891,7 +891,6 @@ main {
     opacity: 0.5;
     transition: opacity 0.2s;
     position: relative;
-    top: 1px;
 }
 
 .block-enable-checkbox:hover {
@@ -1477,6 +1476,7 @@ textarea:focus {
     margin: 5px 0 10px;
     line-height: 1.5;
 }
+
 .light-theme .param-static-text {
     color: #64748b;
 }
@@ -1636,6 +1636,7 @@ textarea:focus {
 .light-theme .debug-line-num {
     background: rgba(0, 0, 0, 0.03);
 }
+
 /* LLM Tool Styles */
 .btn-run-manual {
     background: var(--success);
@@ -1678,10 +1679,26 @@ textarea:focus {
     animation: blink 1.2s infinite;
 }
 
-.typing span:nth-child(2) { animation-delay: .2s; }
-.typing span:nth-child(3) { animation-delay: .4s; }
+.typing span:nth-child(2) {
+    animation-delay: .2s;
+}
 
-@keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+.typing span:nth-child(3) {
+    animation-delay: .4s;
+}
+
+@keyframes blink {
+
+    0%,
+    80%,
+    100% {
+        opacity: .2;
+    }
+
+    40% {
+        opacity: 1;
+    }
+}
 
 .ui-locked {
     cursor: wait !important;
@@ -1695,7 +1712,7 @@ textarea:focus {
 .badge.on2 {
     border-color: #3df5c1;
     color: #3df5c1;
-    background: rgba(61,245,193,0.07);
+    background: rgba(61, 245, 193, 0.07);
 }
 
 /* AI ASSISTANT SIDEBAR */
@@ -1772,7 +1789,8 @@ textarea:focus {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    align-items: flex-start; /* All messages aligned to the left */
+    align-items: flex-start;
+    /* All messages aligned to the left */
 }
 
 .ai-message-bubble {
@@ -1797,17 +1815,45 @@ textarea:focus {
     text-align: center;
 }
 
-.ai-message.type-user .ai-message-bubble i { color: var(--primary); }
-.ai-message.type-saved .ai-message-bubble i { color: var(--gray); }
-.ai-message.type-success .ai-message-bubble i { color: var(--success); }
-.ai-message.type-error .ai-message-bubble i { color: var(--danger); }
-.ai-message.type-welcome .ai-message-bubble i { color: var(--primary); }
-.ai-message.type-thinking .ai-message-bubble i { color: var(--gray); }
+.ai-message.type-user .ai-message-bubble i {
+    color: var(--primary);
+}
+
+.ai-message.type-saved .ai-message-bubble i {
+    color: var(--gray);
+}
+
+.ai-message.type-success .ai-message-bubble i {
+    color: var(--success);
+}
+
+.ai-message.type-error .ai-message-bubble i {
+    color: var(--danger);
+}
+
+.ai-message.type-welcome .ai-message-bubble i {
+    color: var(--primary);
+}
+
+.ai-message.type-thinking .ai-message-bubble i {
+    color: var(--gray);
+}
 
 @keyframes ai-pulse {
-    0% { transform: scale(1); opacity: 0.8; }
-    50% { transform: scale(1.2); opacity: 1; }
-    100% { transform: scale(1); opacity: 0.8; }
+    0% {
+        transform: scale(1);
+        opacity: 0.8;
+    }
+
+    50% {
+        transform: scale(1.2);
+        opacity: 1;
+    }
+
+    100% {
+        transform: scale(1);
+        opacity: 0.8;
+    }
 }
 
 .ai-thinking-icon {
@@ -1871,9 +1917,11 @@ textarea:focus {
 
 .ai-input-container textarea {
     flex: 1;
-    min-height: 60px; /* Reduced from 80px */
+    min-height: 60px;
+    /* Reduced from 80px */
     max-height: 200px;
-    padding: 10px 10px 40px 10px; /* Reduced padding */
+    padding: 10px 10px 40px 10px;
+    /* Reduced padding */
     border: none;
     background: transparent;
     color: var(--text-color);
@@ -1901,9 +1949,9 @@ textarea:focus {
 }
 
 .ai-options {
-    font-size: 0.75em; 
-    display: flex; 
-    align-items: center; 
+    font-size: 0.75em;
+    display: flex;
+    align-items: center;
     gap: 6px;
     color: var(--gray);
 }
@@ -1918,12 +1966,15 @@ textarea:focus {
     border-radius: 6px;
     cursor: pointer;
     transition: color 0.2s, background-color 0.2s;
-    font-size: 13px; /* Make icon even smaller */
-    padding: 3px;   /* Reduce padding more */
+    font-size: 13px;
+    /* Make icon even smaller */
+    padding: 3px;
+    /* Reduce padding more */
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--gray); /* Color like block header buttons */
+    color: var(--gray);
+    /* Color like block header buttons */
 }
 
 .ai-send-btn:hover:not(:disabled) {
@@ -1935,7 +1986,8 @@ textarea:focus {
     background: transparent;
     color: var(--gray);
     cursor: not-allowed;
-    opacity: 0.5; /* Make it more faded */
+    opacity: 0.5;
+    /* Make it more faded */
 }
 
 .ai-save-indicator {
