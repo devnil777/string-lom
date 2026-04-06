@@ -1,3 +1,7 @@
+if (typeof nunjucks !== 'undefined') {
+    nunjucks.configure({ autoescape: false });
+}
+
 // helper to normalize delimiter parameters
 function resolveDelimiter(params, id = 'delimiter', defaultVal = '\n') {
     let val = params[id] !== undefined ? params[id] : defaultVal;
