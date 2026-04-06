@@ -4,6 +4,7 @@
 }
 
 :root {
+    color-scheme: dark;
     --primary: #4772FA;
     --secondary: #2C2D31;
     --success: #5EB160;
@@ -27,6 +28,7 @@
 }
 
 .light-theme {
+    color-scheme: light;
     --bg-body: #F8F9FB;
     --bg-sidebar: #FFFFFF;
     --bg-main: #F4F6F9;
@@ -101,6 +103,10 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
     background: var(--scrollbar-thumb-hover);
+}
+
+::-webkit-scrollbar-corner {
+    background: transparent;
 }
 
 /* Для панелей делаем бегунок прозрачным пока нет ховера */
@@ -1095,6 +1101,13 @@ textarea {
     font-family: 'Consolas', monospace;
     resize: vertical;
     min-height: 60px;
+}
+
+textarea::-webkit-resizer {
+    background-color: var(--bg-main);
+    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><path d="M10 12 L12 10 M7 12 L12 7 M4 12 L12 4" stroke="rgba(138,139,143,0.6)" stroke-width="1" fill="none"/></svg>');
+    background-repeat: no-repeat;
+    background-position: bottom right;
 }
 
 input:focus,
