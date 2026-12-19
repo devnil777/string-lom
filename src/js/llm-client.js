@@ -4,14 +4,32 @@ class LLMClient {
     }
 
     loadSettings() {
-        const saved = localStorage.getItem('stringlom_llm_settings');
-        return saved ? JSON.parse(saved) : {
+        const defaults = {
             baseUrl: '',
-            provider: 'qwen_oauth',
-            model: 'qwen3-coder-plus',
+            provider: 'litellm',
+            model: '',
             apiKey: '',
             apiBase: ''
         };
+        const saved = localStorage.getItem('stringlom_llm_settings');
+        if (!saved) {
+            return defaults;
+        }
+
+        try {
+            const parsed = JSON.parse(saved);
+            const settings = { ...defaults, ...parsed, provider: 'litellm' };
+            if (settings.model === 'qwen3-coder-plus') {
+                settings.model = '';
+            }
+            localStorage.removeItem('qwen_oauth');
+            if (parsed.provider !== 'litellm' || parsed.model !== settings.model) {
+                localStorage.setItem('stringlom_llm_settings', JSON.stringify(settings));
+            }
+            return settings;
+        } catch (e) {
+            return defaults;
+        }
     }
 
     saveSettings(settings) {
@@ -33,46 +51,20 @@ class LLMClient {
             const batch = lines.slice(i, i + batchSize);
             const userContent = batch.map(line => params.promptTemplate.replace('{{ line }}', line)).join('\n');
 
-            let endpoint = '';
-            let token = this.settings.apiKey;
-            let payload = {
+            const fetchUrl = `${this.settings.baseUrl}/litellm/completion`;
+            const fetchHeaders = {
+                'Content-Type': 'application/json'
+            };
+            const payload = {
                 model: this.settings.model,
                 messages: [
                     { role: 'system', content: params.systemPrompt },
                     { role: 'user', content: userContent }
                 ],
-                stream: false
+                stream: false,
+                api_key: this.settings.apiKey,
+                api_base: this.settings.apiBase
             };
-
-            let fetchUrl = '';
-            let fetchHeaders = {
-                'Content-Type': 'application/json'
-            };
-
-            if (this.settings.provider === 'litellm') {
-                fetchUrl = `${this.settings.baseUrl}/litellm/completion`;
-                payload = {
-                    ...payload,
-                    api_key: this.settings.apiKey,
-                    api_base: this.settings.apiBase
-                };
-            } else {
-                endpoint = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
-
-                if (this.settings.provider === 'qwen_oauth') {
-                    const creds = JSON.parse(localStorage.getItem('qwen_oauth') || 'null');
-                    if (!creds || !creds.access_token) {
-                        throw new Error(i18n.t('tool_llm_auth_required'));
-                    }
-                    token = creds.access_token;
-                    if (creds.resourceUrl) {
-                        const ru = creds.resourceUrl.startsWith('http') ? creds.resourceUrl : `https://${creds.resourceUrl}`;
-                        endpoint = (ru.endsWith('/v1') ? ru : `${ru}/v1`) + '/chat/completions';
-                    }
-                }
-                fetchUrl = `${this.settings.baseUrl}/proxy?url=${encodeURIComponent(endpoint)}`;
-                fetchHeaders['Authorization'] = `Bearer ${token}`;
-            }
 
             const response = await fetch(fetchUrl, {
                 method: 'POST',
@@ -105,92 +97,14 @@ class LLMClient {
         };
     }
 
-    async generatePKCE() {
-        const array = new Uint8Array(32);
-        window.crypto.getRandomValues(array);
-        const verifier = btoa(String.fromCharCode.apply(null, array))
-            .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-        const encoder = new TextEncoder();
-        const data = encoder.encode(verifier);
-        const hash = await window.crypto.subtle.digest('SHA-256', data);
-        const challenge = btoa(String.fromCharCode.apply(null, new Uint8Array(hash)))
-            .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-        return { verifier, challenge };
-    }
-
-    async startQwenOAuth(baseUrl, blockId, ui) {
-        if (blockId !== 'settings') {
-            const statsDiv = document.getElementById(`stats-${blockId}`);
-            if (statsDiv) statsDiv.innerHTML = `<div class="badge on2">${i18n.t('tool_llm_waiting_auth')}</div>`;
-        }
-
-        try {
-            const { verifier, challenge } = await this.generatePKCE();
-            const res = await fetch(`${baseUrl}/auth/device_code`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ challenge, verifier })
-            });
-            const data = await res.json();
-
-            if (data.verification_uri_complete || data.verification_uri) {
-                window.open(data.verification_uri_complete || data.verification_uri, '_blank');
-                this.pollQwenToken(baseUrl, data.device_code, verifier, ui, blockId);
-            } else {
-                throw new Error('No verification URI provided by Qwen OAuth.');
-            }
-        } catch (e) {
-            console.error('OAuth start error:', e);
-        }
-    }
-
-    async pollQwenToken(baseUrl, deviceCode, codeVerifier, ui, blockId) {
-        const poll = async () => {
-            try {
-                const res = await fetch(`${baseUrl}/auth/poll`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ device_code: deviceCode, code_verifier: codeVerifier })
-                });
-                const data = await res.json();
-
-                if (data.access_token) {
-                    localStorage.setItem('qwen_oauth', JSON.stringify({
-                        access_token: data.access_token,
-                        refresh_token: data.refresh_token,
-                        resourceUrl: data.resource_url
-                    }));
-                    ui.showToast(i18n.t('tool_llm_auth_success'));
-                    if (blockId !== 'settings') {
-                        ui.closeDialog();
-                        ui.runChain();
-                    } else {
-                        const event = new CustomEvent('llm-authorized', { detail: { token: data.access_token } });
-                        window.dispatchEvent(event);
-                    }
-                } else if (data.error === 'authorization_pending' || data.error === 'slow_down') {
-                    setTimeout(poll, 5000);
-                } else if (data.error) {
-                    console.error('OAuth poll error:', data.error);
-                }
-            } catch (e) {
-                console.error('Polling error:', e);
-            }
-        };
-        setTimeout(poll, 5000);
-    }
-
-
     async callLLMWithSchema(messages, schema) {
         // Native JSON Mode
         if (!this.settings.baseUrl) {
             throw new Error('LLM Proxy Base URL is not configured in settings.');
         }
 
-        let fetchUrl = '';
-        let fetchHeaders = {
+        const fetchUrl = `${this.settings.baseUrl}/litellm/completion`;
+        const fetchHeaders = {
             'Content-Type': 'application/json'
         };
 
@@ -200,35 +114,14 @@ class LLMClient {
             msgs[msgs.length - 1].content += '\n\nIMPORTANT: You must output ONLY a valid JSON object strictly matching this JSON schema:\n' + JSON.stringify(schema, null, 2);
         }
 
-        let payload = {
+        const payload = {
             model: this.settings.model,
             messages: msgs,
             response_format: { type: "json_object" },
-            stream: false
+            stream: false,
+            api_key: this.settings.apiKey,
+            api_base: this.settings.apiBase
         };
-
-        if (this.settings.provider === 'litellm') {
-            fetchUrl = `${this.settings.baseUrl}/litellm/completion`;
-            payload.api_key = this.settings.apiKey;
-            payload.api_base = this.settings.apiBase;
-        } else {
-            let token = this.settings.apiKey;
-            let endpoint = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
-
-            if (this.settings.provider === 'qwen_oauth') {
-                const creds = JSON.parse(localStorage.getItem('qwen_oauth') || 'null');
-                if (!creds || !creds.access_token) {
-                    throw new Error('LLM Auth Required');
-                }
-                token = creds.access_token;
-                if (creds.resourceUrl) {
-                    const ru = creds.resourceUrl.startsWith('http') ? creds.resourceUrl : `https://${creds.resourceUrl}`;
-                    endpoint = (ru.endsWith('/v1') ? ru : `${ru}/v1`) + '/chat/completions';
-                }
-            }
-            fetchUrl = `${this.settings.baseUrl}/proxy?url=${encodeURIComponent(endpoint)}`;
-            fetchHeaders['Authorization'] = `Bearer ${token}`;
-        }
 
         let dbg = "--- LLM Request ---\n";
         msgs.forEach(msg => {

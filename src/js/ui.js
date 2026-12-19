@@ -644,19 +644,6 @@ class BlockApp {
                 <input type="text" id="settings-llm-url" value="${settings.baseUrl}" placeholder="${i18n.t('llm_proxy_placeholder')}" style="width:100%; box-sizing:border-box;">
             </div>
             <div class="form-group" style="margin-bottom: 15px;">
-                <label style="display:block; margin-bottom: 5px;">${i18n.t('tool_llm_provider')}</label>
-                <select id="settings-llm-provider" style="width:100%; box-sizing:border-box;">
-                    <option value="qwen_oauth" ${settings.provider === 'qwen_oauth' ? 'selected' : ''}>Qwen OAuth (Free)</option>
-                    <option value="litellm" ${settings.provider === 'litellm' ? 'selected' : ''}>${i18n.t('tool_llm_provider_litellm')}</option>
-                </select>
-            </div>
-            <div id="llm-auth-section" style="margin-bottom: 15px; display: ${settings.provider === 'qwen_oauth' ? 'block' : 'none'};">
-                <button class="btn-toolbar primary" id="llm-authorize-btn" style="width: 100%; justify-content: center;">
-                    <i class="fas fa-key"></i> ${i18n.t('tool_llm_login_qwen')}
-                </button>
-                <div id="llm-token-status" style="margin-top: 10px; font-size: 12px; color: green;"></div>
-            </div>
-            <div class="form-group" id="llm-base-section" style="margin-bottom: 15px; display: ${settings.provider === 'litellm' ? 'block' : 'none'};">
                 <label style="display:block; margin-bottom: 5px;">${i18n.t('tool_llm_api_base')}</label>
                 <input type="text" id="settings-llm-base" value="${settings.apiBase || ''}" placeholder="https://api.openai.com/v1" style="width:100%; box-sizing:border-box;">
             </div>
@@ -664,50 +651,16 @@ class BlockApp {
                 <label style="display:block; margin-bottom: 5px;">${i18n.t('tool_llm_model')}</label>
                 <input type="text" id="settings-llm-model" value="${settings.model || ''}" placeholder="${i18n.t('tool_llm_model_placeholder')}" style="width:100%; box-sizing:border-box;">
             </div>
-            <div class="form-group" id="llm-key-section" style="margin-bottom: 15px; display: ${(settings.provider === 'qwen_oauth') ? 'none' : 'block'};">
+            <div class="form-group" style="margin-bottom: 15px;">
                 <label style="display:block; margin-bottom: 5px;">${i18n.t('tool_llm_api_key')}</label>
                 <input type="password" id="settings-llm-key" value="${settings.apiKey}" style="width:100%; box-sizing:border-box;">
             </div>
         `;
 
-        const setupUI = async () => {
-            const provider = body.querySelector('#settings-llm-provider').value;
-            body.querySelector('#llm-auth-section').style.display = provider === 'qwen_oauth' ? 'block' : 'none';
-            body.querySelector('#llm-key-section').style.display = provider === 'qwen_oauth' ? 'none' : 'block';
-            body.querySelector('#llm-base-section').style.display = provider === 'litellm' ? 'block' : 'none';
-
-            const tokenStatus = body.querySelector('#llm-token-status');
-            const creds = JSON.parse(localStorage.getItem('qwen_oauth') || 'null');
-            if (creds && creds.access_token) {
-                const tokenSnippet = creds.access_token.substring(0, 20) + '...';
-                tokenStatus.textContent = `Authorized: ${tokenSnippet}`;
-            } else {
-                tokenStatus.textContent = '';
-            }
-        };
-
-        const onAuthorized = () => setupUI();
-        window.addEventListener('llm-authorized', onAuthorized);
-
-        setTimeout(() => {
-            setupUI();
-            body.querySelector('#settings-llm-provider').addEventListener('change', setupUI);
-            
-            body.querySelector('#llm-authorize-btn').addEventListener('click', async () => {
-                const baseUrl = body.querySelector('#settings-llm-url').value.trim().replace(/\/$/, '');
-                if (!baseUrl) {
-                    this.alertAction(i18n.t('llm_proxy_url'));
-                    return;
-                }
-                await window.llmClient.startQwenOAuth(baseUrl, 'settings', this);
-            });
-        }, 0);
-
         const cancelText = i18n.t('cancel');
         const confirmText = i18n.t('confirm');
 
         const cleanup = (restore = false) => {
-            window.removeEventListener('llm-authorized', onAuthorized);
             if (restore && !isConfirmed) {
                 window.llmClient.settings = originalSettings;
             }
@@ -721,15 +674,14 @@ class BlockApp {
                 { text: cancelText, type: 'secondary', onClick: () => cleanup(true) },
                 {
                     text: confirmText, type: 'primary', onClick: () => {
-                        const provider = document.getElementById('settings-llm-provider').value;
                         const model = document.getElementById('settings-llm-model').value.trim();
                         
                         const newSettings = {
                             baseUrl: document.getElementById('settings-llm-url').value.trim().replace(/\/$/, ''),
-                            provider: provider,
+                            provider: 'litellm',
                             model: model,
                             apiKey: document.getElementById('settings-llm-key').value.trim(),
-                            apiBase: provider === 'litellm' ? document.getElementById('settings-llm-base').value.trim() : ''
+                            apiBase: document.getElementById('settings-llm-base').value.trim()
                         };
                         window.llmClient.saveSettings(newSettings);
                         this.showToast(i18n.t('saved'));
