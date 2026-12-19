@@ -1097,6 +1097,146 @@ const TOOLS = [
         }
     },
     {
+        id: 'username_gen',
+        title: 'tool_username_gen_title',
+        icon: 'fas fa-user-tag',
+        description: 'tool_username_gen_desc',
+        long_description: 'tool_username_gen_long_desc',
+        manualRefresh: true,
+        params: [
+            { id: 'count', type: 'number', label: 'tool_username_gen_count', value: '10' },
+            { id: 'minLength', type: 'number', label: 'tool_username_gen_min_length', value: '4' },
+            { id: 'maxLength', type: 'number', label: 'tool_username_gen_max_length', value: '16' },
+            { id: 'wordCount', type: 'select', label: 'tool_username_gen_word_count', options: [
+                { v: 'auto', l: 'tool_username_gen_auto' },
+                { v: '1', l: 'tool_username_gen_one_word' },
+                { v: '2', l: 'tool_username_gen_two_words' }
+            ], value: 'auto' },
+            { id: 'style', type: 'select', label: 'tool_username_gen_style', options: [
+                { v: 'auto', l: 'tool_username_gen_auto' },
+                { v: 'lower', l: 'tool_username_gen_style_lower' },
+                { v: 'camel', l: 'tool_username_gen_style_camel' },
+                { v: 'kebab', l: 'tool_username_gen_style_kebab' },
+                { v: 'snake', l: 'tool_username_gen_style_snake' },
+                { v: 'pascal', l: 'tool_username_gen_style_pascal' }
+            ], value: 'auto' },
+            { id: 'digitsMode', type: 'select', label: 'tool_username_gen_digits', options: [
+                { v: 'none', l: 'tool_username_gen_digits_none' },
+                { v: 'end', l: 'tool_username_gen_digits_end' },
+                { v: 'start', l: 'tool_username_gen_digits_start' },
+                { v: 'any', l: 'tool_username_gen_digits_any' }
+            ], value: 'none' },
+            { id: 'digitsMin', type: 'number', label: 'tool_username_gen_digits_min', value: '1' },
+            { id: 'digitsMax', type: 'number', label: 'tool_username_gen_digits_max', value: '2' },
+            { id: 'seed', type: 'text', label: 'tool_username_gen_seed', placeholder: 'tool_username_gen_seed_placeholder', value: '' }
+        ],
+        process: (lines, params) => {
+            const parseNumber = (value, fallback) => {
+                if (value === undefined || value === null || String(value).trim() === '') return fallback;
+                return Number(value);
+            };
+            try {
+                const count = parseNumber(params.count, 10);
+                if (!Number.isInteger(count) || count < 1) {
+                    throw new RangeError(i18n.t('tool_username_gen_count_error'));
+                }
+                if (count > 10000) {
+                    throw new RangeError(i18n.t('tool_username_gen_count_limit'));
+                }
+
+                const options = { count };
+                const minLength = parseNumber(params.minLength, undefined);
+                const maxLength = parseNumber(params.maxLength, undefined);
+                if (minLength !== undefined) options.minLength = minLength;
+                if (maxLength !== undefined) options.maxLength = maxLength;
+
+                if (params.wordCount === '1' || params.wordCount === 1) options.wordCount = 1;
+                else if (params.wordCount === '2' || params.wordCount === 2) options.wordCount = 2;
+
+                if (params.style && params.style !== 'auto') options.style = params.style;
+
+                const digitsMode = params.digitsMode || 'none';
+                if (digitsMode !== 'none') {
+                    options.digits = {
+                        countMin: parseNumber(params.digitsMin, 1),
+                        countMax: parseNumber(params.digitsMax, 2),
+                        position: digitsMode
+                    };
+                }
+
+                if (params.seed !== undefined && params.seed !== null && String(params.seed).trim() !== '') {
+                    options.seed = String(params.seed);
+                }
+
+                const generated = generateUsername(options);
+                return {
+                    result: lines.concat(generated),
+                    stats: { [i18n.t('tool_username_gen_added')]: generated.length }
+                };
+            } catch (e) {
+                return { result: [e.message], error: true };
+            }
+        }
+    },
+    {
+        id: 'password_gen',
+        title: 'tool_password_gen_title',
+        icon: 'fas fa-key',
+        description: 'tool_password_gen_desc',
+        long_description: 'tool_password_gen_long_desc',
+        manualRefresh: true,
+        params: [
+            { id: 'count', type: 'number', label: 'tool_password_gen_count', value: '10' },
+            { id: 'length', type: 'number', label: 'tool_password_gen_length', value: '16' },
+            { id: 'upper', type: 'checkbox', label: 'tool_password_gen_upper', value: true },
+            { id: 'lower', type: 'checkbox', label: 'tool_password_gen_lower', value: true },
+            { id: 'digits', type: 'checkbox', label: 'tool_password_gen_digits', value: true },
+            { id: 'safe', type: 'checkbox', label: 'tool_password_gen_safe', value: true },
+            { id: 'special', type: 'checkbox', label: 'tool_password_gen_special', value: true },
+            { id: 'seed', type: 'text', label: 'tool_password_gen_seed', placeholder: 'tool_password_gen_seed_placeholder', value: '' }
+        ],
+        process: (lines, params) => {
+            const parseNumber = (value, fallback) => {
+                if (value === undefined || value === null || String(value).trim() === '') return fallback;
+                return Number(value);
+            };
+            try {
+                const count = parseNumber(params.count, 10);
+                if (!Number.isInteger(count) || count < 1) {
+                    throw new RangeError(i18n.t('tool_password_gen_count_error'));
+                }
+                if (count > 10000) {
+                    throw new RangeError(i18n.t('tool_password_gen_count_limit'));
+                }
+
+                const length = parseNumber(params.length, 16);
+                if (!Number.isInteger(length) || length < 4 || length > 128) {
+                    throw new RangeError(i18n.t('tool_password_gen_length_error'));
+                }
+
+                const options = { count, length };
+                for (const group of ['upper', 'lower', 'digits', 'safe', 'special']) {
+                    options[group] = params[group] === undefined ? true : Boolean(params[group]);
+                }
+                if (!options.upper && !options.lower && !options.digits && !options.safe && !options.special) {
+                    throw new RangeError(i18n.t('tool_password_gen_no_chars'));
+                }
+
+                if (params.seed !== undefined && params.seed !== null && String(params.seed).trim() !== '') {
+                    options.seed = String(params.seed);
+                }
+
+                const generated = generatePassword(options);
+                return {
+                    result: lines.concat(generated),
+                    stats: { [i18n.t('tool_password_gen_added')]: generated.length }
+                };
+            } catch (e) {
+                return { result: [e.message], error: true };
+            }
+        }
+    },
+    {
         id: 'llm',
         title: 'tool_llm_title',
         icon: 'fas fa-robot',

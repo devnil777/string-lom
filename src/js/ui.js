@@ -76,6 +76,7 @@ class BlockApp {
                 aiSidebar.classList.remove('active');
             };
         }
+        this.updateAIAssistantVisibility();
 
         const langSelect = document.getElementById('lang-select');
         if (langSelect) {
@@ -633,6 +634,22 @@ class BlockApp {
         });
     }
 
+    updateAIAssistantVisibility() {
+        const configured = !!(window.llmClient &&
+            typeof window.llmClient.isConfigured === 'function' &&
+            window.llmClient.isConfigured());
+
+        const aiAssistantBtn = document.getElementById('ai-assistant-btn');
+        const aiSidebar = document.getElementById('ai-sidebar');
+
+        if (aiAssistantBtn) {
+            aiAssistantBtn.style.display = configured ? '' : 'none';
+        }
+        if (!configured && aiSidebar) {
+            aiSidebar.classList.remove('active');
+        }
+    }
+
     showLLMSettings() {
         const originalSettings = JSON.parse(JSON.stringify(window.llmClient.settings));
         const settings = window.llmClient.settings;
@@ -684,6 +701,7 @@ class BlockApp {
                             apiBase: document.getElementById('settings-llm-base').value.trim()
                         };
                         window.llmClient.saveSettings(newSettings);
+                        this.updateAIAssistantVisibility();
                         this.showToast(i18n.t('saved'));
                         isConfirmed = true;
                         cleanup();
@@ -760,7 +778,8 @@ class BlockApp {
             type: block.type,
             params: { ...block.params },
             enabled: block.enabled !== false,
-            manualRun: block.manualRun === true
+            manualRun: block.manualRun === true,
+            manualRefresh: block.manualRefresh === true
         }));
         const sel = document.getElementById('final-delimiter-select');
         const custom = document.getElementById('final-custom-delimiter-input');
@@ -788,12 +807,16 @@ class BlockApp {
         const currentSourceValue = (this.chain.length > 0 && !clearData) ? this.chain[0].value : defaultSource;
 
         this.chain = blocksData.map(blockData => {
+            const toolDef = TOOLS.find(t => t.id === blockData.type);
             return {
                 id: this.genId(),
                 type: blockData.type,
                 params: blockData.params || {},
                 enabled: blockData.enabled !== false,
                 manualRun: blockData.manualRun === true,
+                manualRefresh: blockData.manualRefresh !== undefined
+                    ? blockData.manualRefresh === true
+                    : (toolDef ? toolDef.manualRefresh === true : false),
                 value: blockData.type === 'source' ? currentSourceValue : null
             };
         });
@@ -1123,6 +1146,7 @@ class BlockApp {
             params: type === 'source' ? { delimiter: '\\n' } : {},
             enabled: true,
             manualRun: toolDef ? toolDef.manualRun === true : false,
+            manualRefresh: toolDef ? toolDef.manualRefresh === true : false,
             value: type === 'source' ? (localStorage.getItem('strings_last_source') || defaultSourceText) : null
         };
 
@@ -1221,7 +1245,7 @@ class BlockApp {
         if (!this.container) return;
         this.container.innerHTML = '';
 
-        const hasManual = this.chain.some(b => b.manualRun === true);
+        const hasManual = this.chain.some(b => b.manualRun === true || b.manualRefresh === true);
         const runBtn = document.getElementById('run-manual-btn');
         if (runBtn) {
             runBtn.style.display = hasManual ? 'inline-block' : 'none';
@@ -1505,7 +1529,7 @@ class BlockApp {
             headerPrefix = `<input type="checkbox" class="block-enable-checkbox" ${block.enabled !== false ? 'checked' : ''} title="${i18n.t('enable_block')}">`;
         }
         
-        const badgeHtml = isSource ? '' : `<span class="badge">#${index}</span>`;
+        const badgeHtml = isSource ? '' : `<span class="badge">#${index}</span>` + (block.manualRefresh ? ` <span class="badge" title="${i18n.t('f9_recalculate')}">F9</span>` : '');
         title.innerHTML = `${headerPrefix}<i class="${toolDef.icon}"></i> <span>${isSource ? toolDef.title : i18n.t(toolDef.title)}</span> ${badgeHtml}`;
 
         if (!isSource) {

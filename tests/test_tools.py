@@ -174,3 +174,129 @@ def test_tool_js_function(page: Page, app_url: str):
     page.locator(".process-block textarea").fill("return line * 2")
 
     expect(page.locator("#final-output-box")).to_have_text("10")
+
+
+def test_tool_username_gen(page: Page, app_url: str):
+    page.goto(app_url)
+    page.evaluate("localStorage.clear()")
+    page.reload()
+    page.evaluate("i18n.setLocale('en')")
+
+    page.locator(".block.source-block textarea").fill("existing1\nexisting2")
+    add_tool(page, "username_gen")
+
+    def fill_param(key: str, value: str):
+        label_text = page.evaluate(f"i18n.t('{key}')")
+        label = page.locator(".process-block label").filter(has_text=re.compile(f"^{re.escape(label_text)}$"))
+        label.locator("..").locator("input").fill(value)
+
+    def select_param(key: str, value: str):
+        label_text = page.evaluate(f"i18n.t('{key}')")
+        label = page.locator(".process-block label").filter(has_text=re.compile(f"^{re.escape(label_text)}$"))
+        label.locator("..").locator("select").select_option(value)
+
+    fill_param("tool_username_gen_count", "5")
+    fill_param("tool_username_gen_min_length", "6")
+    fill_param("tool_username_gen_max_length", "12")
+    select_param("tool_username_gen_word_count", "2")
+    select_param("tool_username_gen_style", "kebab")
+    select_param("tool_username_gen_digits", "end")
+    fill_param("tool_username_gen_digits_min", "1")
+    fill_param("tool_username_gen_digits_max", "1")
+    fill_param("tool_username_gen_seed", "test")
+
+    expect(page.locator("#final-output-box")).to_have_text(
+        "existing1\n"
+        "existing2\n"
+        "since-haise0\n"
+        "kal-skith6\n"
+        "poze-wele2\n"
+        "nen-doth1\n"
+        "kakem-wora6"
+    )
+
+    expect(page.locator("#run-manual-btn")).to_be_visible()
+    page.locator("#run-manual-btn").click()
+    expect(page.locator("#final-output-box")).to_have_text(
+        "existing1\n"
+        "existing2\n"
+        "since-haise0\n"
+        "kal-skith6\n"
+        "poze-wele2\n"
+        "nen-doth1\n"
+        "kakem-wora6"
+    )
+
+
+def test_tool_password_gen(page: Page, app_url: str):
+    page.goto(app_url)
+    page.evaluate("localStorage.clear()")
+    page.reload()
+    page.evaluate("i18n.setLocale('en')")
+
+    page.locator(".block.source-block textarea").fill("existing1\nexisting2")
+    add_tool(page, "password_gen")
+
+    def param_control(key: str):
+        label_text = page.evaluate(f"i18n.t('{key}')")
+        label = page.locator(".process-block label").filter(has_text=re.compile(f"^{re.escape(label_text)}$"))
+        return label.locator("..").locator("input")
+
+    param_control("tool_password_gen_count").fill("5")
+    param_control("tool_password_gen_length").fill("16")
+    param_control("tool_password_gen_safe").uncheck()
+    param_control("tool_password_gen_special").uncheck()
+    param_control("tool_password_gen_seed").fill("test")
+
+    expected = (
+        "existing1\n"
+        "existing2\n"
+        "KpL8aGmcVieZPteE\n"
+        "OCiKACVjvtn3tPqi\n"
+        "CwYg11qD4kRqZRuq\n"
+        "eHShSvP66M2xohkC\n"
+        "ZDQOD97xtOv9vHky"
+    )
+    expect(page.locator("#final-output-box")).to_have_text(expected)
+    expect(page.locator("#run-manual-btn")).to_be_visible()
+    page.locator("#run-manual-btn").click()
+    expect(page.locator("#final-output-box")).to_have_text(expected)
+
+
+def test_tool_username_gen_pascal(page: Page, app_url: str):
+    page.goto(app_url)
+    page.evaluate("localStorage.clear()")
+    page.reload()
+    page.evaluate("i18n.setLocale('en')")
+
+    page.locator(".block.source-block textarea").fill("existing")
+    add_tool(page, "username_gen")
+
+    def fill_param(key: str, value: str):
+        label_text = page.evaluate(f"i18n.t('{key}')")
+        label = page.locator(".process-block label").filter(has_text=re.compile(f"^{re.escape(label_text)}$"))
+        label.locator("..").locator("input").fill(value)
+
+    def select_param(key: str, value: str):
+        label_text = page.evaluate(f"i18n.t('{key}')")
+        label = page.locator(".process-block label").filter(has_text=re.compile(f"^{re.escape(label_text)}$"))
+        label.locator("..").locator("select").select_option(value)
+
+    fill_param("tool_username_gen_count", "5")
+    fill_param("tool_username_gen_min_length", "6")
+    fill_param("tool_username_gen_max_length", "12")
+    select_param("tool_username_gen_word_count", "2")
+    select_param("tool_username_gen_style", "pascal")
+    select_param("tool_username_gen_digits", "end")
+    fill_param("tool_username_gen_digits_min", "1")
+    fill_param("tool_username_gen_digits_max", "1")
+    fill_param("tool_username_gen_seed", "test")
+
+    expect(page.locator("#final-output-box")).to_have_text(
+        "existing\n"
+        "StilerHaise0\n"
+        "KalSkith6\n"
+        "PozerWele2\n"
+        "NenDocka8\n"
+        "FameWiler0"
+    )

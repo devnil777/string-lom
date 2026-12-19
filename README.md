@@ -87,6 +87,10 @@ Tools are divided into logical categories for easy searching:
 - **Function (JS)** — executing arbitrary JavaScript code for programmatic processing of each line.
 - **Debug View** — visualization of invisible characters (spaces: `·`, tabs: `→`, breaks) and display of exact line numbers for easy debugging.
 
+### 🎲 Generators
+- **Username Generator** — generates random usernames/logins and appends them to the existing lines. Length limits, word count, style (`lower`, `camel`, `pascal`, `kebab`, `snake`), digits, and seed are configurable.
+- **Password Generator** — generates random passwords and appends them to the existing lines. Length, count, character sets (uppercase, lowercase, digits, safe and special symbols), and seed are configurable.
+
 ---
 
 ## ⚙️ Input and Output Settings

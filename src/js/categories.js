@@ -24,6 +24,10 @@ const TOOL_CATEGORIES = [
         tools: ['join', 'add_line', 'template', 'js_function', 'debug_view']
     },
     {
+        title: 'cat_generators',
+        tools: ['username_gen', 'password_gen']
+    },
+    {
         title: 'cat_ai',
         tools: ['llm']
     }

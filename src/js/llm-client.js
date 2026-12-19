@@ -37,6 +37,10 @@ class LLMClient {
         localStorage.setItem('stringlom_llm_settings', JSON.stringify(this.settings));
     }
 
+    isConfigured() {
+        return !!(this.settings && this.settings.baseUrl && this.settings.baseUrl.trim());
+    }
+
     async process(lines, params, blockId, ui) {
         if (!this.settings.baseUrl) {
             throw new Error('LLM Proxy Base URL is not configured in settings.');
