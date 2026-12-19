@@ -1,11 +1,6 @@
 class LLMClient {
     constructor() {
         this.settings = this.loadSettings();
-        this.providers = {
-            qwen_oauth: ['qwen3-coder-plus', 'qwen3-max', 'qwen-plus-latest', 'qwen3-coder-flash'],
-            qwen_key: ['qwen3-coder-plus', 'qwen3-max', 'qwen-plus-latest', 'qwen3-coder-flash'],
-            deepseek: ['deepseek-chat', 'deepseek-reasoner']
-        };
     }
 
     loadSettings() {
@@ -14,7 +9,8 @@ class LLMClient {
             baseUrl: '',
             provider: 'qwen_oauth',
             model: 'qwen3-coder-plus',
-            apiKey: ''
+            apiKey: '',
+            apiBase: ''
         };
     }
 
@@ -28,21 +24,6 @@ class LLMClient {
             throw new Error('LLM Proxy Base URL is not configured in settings.');
         }
 
-        let token = this.settings.apiKey;
-        let endpoint = this.settings.provider === 'deepseek' ? 'https://api.deepseek.com/chat/completions' : 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
-
-        if (this.settings.provider === 'qwen_oauth') {
-            const creds = JSON.parse(localStorage.getItem('qwen_oauth') || 'null');
-            if (!creds || !creds.access_token) {
-                throw new Error(i18n.t('tool_llm_auth_required'));
-            }
-            token = creds.access_token;
-            if (creds.resourceUrl) {
-                const ru = creds.resourceUrl.startsWith('http') ? creds.resourceUrl : `https://${creds.resourceUrl}`;
-                endpoint = (ru.endsWith('/v1') ? ru : `${ru}/v1`) + '/chat/completions';
-            }
-        }
-
         const batchSize = parseInt(params.batchSize) || 1;
         const results = [];
         let totalPromptTokens = 0;
@@ -52,7 +33,9 @@ class LLMClient {
             const batch = lines.slice(i, i + batchSize);
             const userContent = batch.map(line => params.promptTemplate.replace('{{ line }}', line)).join('\n');
 
-            const payload = {
+            let endpoint = '';
+            let token = this.settings.apiKey;
+            let payload = {
                 model: this.settings.model,
                 messages: [
                     { role: 'system', content: params.systemPrompt },
@@ -61,19 +44,45 @@ class LLMClient {
                 stream: false
             };
 
-            const proxyUrl = `${this.settings.baseUrl}/proxy?url=${encodeURIComponent(endpoint)}`;
-            const response = await fetch(proxyUrl, {
+            let fetchUrl = '';
+            let fetchHeaders = {
+                'Content-Type': 'application/json'
+            };
+
+            if (this.settings.provider === 'litellm') {
+                fetchUrl = `${this.settings.baseUrl}/litellm/completion`;
+                payload = {
+                    ...payload,
+                    api_key: this.settings.apiKey,
+                    api_base: this.settings.apiBase
+                };
+            } else {
+                endpoint = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+
+                if (this.settings.provider === 'qwen_oauth') {
+                    const creds = JSON.parse(localStorage.getItem('qwen_oauth') || 'null');
+                    if (!creds || !creds.access_token) {
+                        throw new Error(i18n.t('tool_llm_auth_required'));
+                    }
+                    token = creds.access_token;
+                    if (creds.resourceUrl) {
+                        const ru = creds.resourceUrl.startsWith('http') ? creds.resourceUrl : `https://${creds.resourceUrl}`;
+                        endpoint = (ru.endsWith('/v1') ? ru : `${ru}/v1`) + '/chat/completions';
+                    }
+                }
+                fetchUrl = `${this.settings.baseUrl}/proxy?url=${encodeURIComponent(endpoint)}`;
+                fetchHeaders['Authorization'] = `Bearer ${token}`;
+            }
+
+            const response = await fetch(fetchUrl, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
+                headers: fetchHeaders,
                 body: JSON.stringify(payload)
             });
 
             if (!response.ok) {
                 const err = await response.json().catch(() => ({}));
-                throw new Error(err.error?.message || `HTTP ${response.status}`);
+                throw new Error(err.error?.message || err.error || `HTTP ${response.status}`);
             }
 
             const data = await response.json();
@@ -126,11 +135,11 @@ class LLMClient {
             });
             const data = await res.json();
 
-              if (data.verification_uri_complete || data.verification_uri) {
-                  window.open(data.verification_uri_complete || data.verification_uri, '_blank');
-                  this.pollQwenToken(baseUrl, data.device_code, verifier, ui, blockId);
-              } else {
-                  throw new Error('No verification URI provided by Qwen OAuth.');
+            if (data.verification_uri_complete || data.verification_uri) {
+                window.open(data.verification_uri_complete || data.verification_uri, '_blank');
+                this.pollQwenToken(baseUrl, data.device_code, verifier, ui, blockId);
+            } else {
+                throw new Error('No verification URI provided by Qwen OAuth.');
             }
         } catch (e) {
             console.error('OAuth start error:', e);
@@ -173,41 +182,6 @@ class LLMClient {
         setTimeout(poll, 5000);
     }
 
-    async fetchModels() {
-        if (!this.settings.baseUrl) return this.providers[this.settings.provider];
-
-        let token = this.settings.apiKey;
-        let endpoint = this.settings.provider === 'deepseek' ? 'https://api.deepseek.com/models' : 'https://dashscope.aliyuncs.com/compatible-mode/v1/models';
-
-        if (this.settings.provider === 'qwen_oauth') {
-            const creds = JSON.parse(localStorage.getItem('qwen_oauth') || 'null');
-            if (!creds || !creds.access_token) return this.providers[this.settings.provider];
-            token = creds.access_token;
-            if (creds.resourceUrl) {
-                const ru = creds.resourceUrl.startsWith('http') ? creds.resourceUrl : `https://${creds.resourceUrl}`;
-                endpoint = (ru.endsWith('/v1') ? ru : `${ru}/v1`) + '/models';
-            } else {
-                endpoint = 'https://dashscope.aliyuncs.com/compatible-mode/v1/models';
-            }
-        }
-
-        try {
-            const proxyUrl = `${this.settings.baseUrl}/proxy?url=${encodeURIComponent(endpoint)}`;
-            const response = await fetch(proxyUrl, {
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Accept': 'application/json'
-                }
-            });
-            if (!response.ok) throw new Error('Failed to fetch models');
-            const data = await response.json();
-            const models = (data.data || []).map(m => m.id).filter(Boolean).sort();
-            return models.length > 0 ? models : this.providers[this.settings.provider];
-        } catch (e) {
-            console.warn('Dynamic model fetch failed, using fallback:', e);
-            return this.providers[this.settings.provider];
-        }
-    }
 
     async callLLMWithSchema(messages, schema) {
         // Native JSON Mode
@@ -215,20 +189,10 @@ class LLMClient {
             throw new Error('LLM Proxy Base URL is not configured in settings.');
         }
 
-        let token = this.settings.apiKey;
-        let endpoint = this.settings.provider === 'deepseek' ? 'https://api.deepseek.com/chat/completions' : 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
-
-        if (this.settings.provider === 'qwen_oauth') {
-            const creds = JSON.parse(localStorage.getItem('qwen_oauth') || 'null');
-            if (!creds || !creds.access_token) {
-                throw new Error('LLM Auth Required');
-            }
-            token = creds.access_token;
-            if (creds.resourceUrl) {
-                const ru = creds.resourceUrl.startsWith('http') ? creds.resourceUrl : `https://${creds.resourceUrl}`;
-                endpoint = (ru.endsWith('/v1') ? ru : `${ru}/v1`) + '/chat/completions';
-            }
-        }
+        let fetchUrl = '';
+        let fetchHeaders = {
+            'Content-Type': 'application/json'
+        };
 
         const msgs = [...messages];
         // Append schema requirement to the last message to strongly enforce it
@@ -236,29 +200,46 @@ class LLMClient {
             msgs[msgs.length - 1].content += '\n\nIMPORTANT: You must output ONLY a valid JSON object strictly matching this JSON schema:\n' + JSON.stringify(schema, null, 2);
         }
 
-        console.log("--- LLM Request ---");
-        //console.log("Endpoint:", endpoint);
-        msgs.forEach(msg => {
-            console.log(`[${msg.role.toUpperCase()}]`);
-            console.log(msg.content);
-        });
-        console.log("-------------------");
-
-        const payload = {
+        let payload = {
             model: this.settings.model,
             messages: msgs,
             response_format: { type: "json_object" },
             stream: false
         };
 
-        const proxyUrl = `${this.settings.baseUrl}/proxy?url=${encodeURIComponent(endpoint)}`;
+        if (this.settings.provider === 'litellm') {
+            fetchUrl = `${this.settings.baseUrl}/litellm/completion`;
+            payload.api_key = this.settings.apiKey;
+            payload.api_base = this.settings.apiBase;
+        } else {
+            let token = this.settings.apiKey;
+            let endpoint = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
 
-        const response = await fetch(proxyUrl, {
+            if (this.settings.provider === 'qwen_oauth') {
+                const creds = JSON.parse(localStorage.getItem('qwen_oauth') || 'null');
+                if (!creds || !creds.access_token) {
+                    throw new Error('LLM Auth Required');
+                }
+                token = creds.access_token;
+                if (creds.resourceUrl) {
+                    const ru = creds.resourceUrl.startsWith('http') ? creds.resourceUrl : `https://${creds.resourceUrl}`;
+                    endpoint = (ru.endsWith('/v1') ? ru : `${ru}/v1`) + '/chat/completions';
+                }
+            }
+            fetchUrl = `${this.settings.baseUrl}/proxy?url=${encodeURIComponent(endpoint)}`;
+            fetchHeaders['Authorization'] = `Bearer ${token}`;
+        }
+
+        let dbg = "--- LLM Request ---\n";
+        msgs.forEach(msg => {
+            dbg += `[${msg.role.toUpperCase()}]\n`;
+            dbg += msg.content + "\n";
+        });
+        dbg += "-------------------\n";
+
+        const response = await fetch(fetchUrl, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            },
+            headers: fetchHeaders,
             body: JSON.stringify(payload)
         });
 
@@ -270,9 +251,10 @@ class LLMClient {
         const data = await response.json();
         const content = data.choices?.[0]?.message?.content || '{}';
 
-        console.log("--- LLM Response ---");
-        console.log(content);
-        console.log("--------------------");
+        dbg += "--- LLM Response ---\n";
+        dbg += content + "\n";
+        dbg += "--------------------\n";
+        console.log(dbg);
 
         // Extract JSON block if it's wrapped in markdown
         let jsonStr = content.trim();

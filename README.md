@@ -132,6 +132,31 @@ Determines how processed elements are reassembled into a single text block:
 
 ---
 
+## 🤖 AI Assistant & LiteLLM Proxy
+
+StringLOM supports advanced text processing using Large Language Models (LLMs). To use this feature, run the local proxy server:
+
+1. Install dependencies: `pip install -r requirements.txt`
+2. Run the server: `python server.py`
+3. Configure the **LLM Proxy Base URL** in the application settings (gear icon).
+
+### 🚀 LiteLLM Integration Examples
+
+LiteLLM allows you to connect to any provider (OpenAI, Anthropic, Gemini, Ollama, etc.) using a unified interface.
+
+#### 🌌 Google Gemini
+1. **Provider**: LiteLLM (Any model)
+2. **Model**: `gemini/gemini-1.5-flash` (or `gemini-pro`)
+3. **API Key**: Your Google AI Studio key.
+
+#### 🦙 Ollama (Local LLM)
+1. **Provider**: LiteLLM (Any model)
+2. **Model**: `ollama/llama3` (or any model you have pulled)
+3. **API Key**: `none`
+4. **API Base**: `http://localhost:11434`
+
+---
+
 ## ⌨️ Hotkeys
 
 Using hotkeys significantly speeds up the workflow:

@@ -6,13 +6,13 @@ class AIAgentProvider {
     async executeLocalLogic(structure, testData) {
         // Here we simulate the pipeline execution with test data
         // For security and simplicity, we just use the existing tools
-        
+
         let currentData = [...testData];
         let executionLog = [];
 
         try {
             const blocks = Array.isArray(structure) ? structure : structure.blocks;
-            
+
             for (const block of blocks) {
                 if (block.type === 'source') {
                     // source block uses its own text, we override with test_data if it's the first block
@@ -29,7 +29,7 @@ class AIAgentProvider {
                         currentData = result.result;
                         executionLog.push({ type: block.type, status: 'ok', output: currentData.slice(0, 5) });
                     } else if (result && result.stats && result.stats.msg) {
-                         executionLog.push({ type: block.type, status: 'warning', msg: result.stats.msg });
+                        executionLog.push({ type: block.type, status: 'warning', msg: result.stats.msg });
                     }
                 } else {
                     executionLog.push({ type: block.type, status: 'error', msg: 'Tool not found' });
@@ -49,7 +49,7 @@ class OptimizedAIAgent {
         this.max_cycles = 3;
         this.chat_history = [];
         this.provider = new AIAgentProvider(window.llmClient);
-        
+
         this.generation_schema = {
             "type": "object",
             "properties": {
@@ -71,11 +71,12 @@ class OptimizedAIAgent {
         this.verification_schema = {
             "type": "object",
             "properties": {
-                "status": { "type": "string", "enum": ["ok", "error"] },
+                "status": { "type": "string", "enum": ["ok", "validation_error", "test_data_error"] },
                 "message": { "type": "string" },
-                "summary": { "type": "string" }
+                "summary": { "type": "string" },
+                "recommendation": { "type": "string" }
             },
-            "required": ["status", "message", "summary"]
+            "required": ["status", "message", "summary", "recommendation"]
         };
     }
 
@@ -88,16 +89,16 @@ class OptimizedAIAgent {
     async run(user_task, current_chain, allow_new_blocks = false, on_step = null) {
         this.on_step = on_step;
         this.chat_history = [];
-        
+
         this.on_step_update('start', 'Starting AI agent...');
-        
+
         this.chat_history.push({
-            "role": "system", 
+            "role": "system",
             "content": this.get_system_instruction()
         });
-        
+
         this.chat_history.push({
-            "role": "user", 
+            "role": "user",
             "content": this.create_start_prompt(user_task, current_chain)
         });
 
@@ -110,20 +111,20 @@ class OptimizedAIAgent {
             // STEP 1: Generation
             if (cycle > 0) {
                 const fix_prompt = this.create_fix_prompt(last_error_description);
-                this.chat_history.push({"role": "user", "content": fix_prompt});
+                this.chat_history.push({ "role": "user", "content": fix_prompt });
             }
-            
+
             this.on_step_update('generation_start', 'Generating processing logic...');
 
             let generation_result;
             try {
                 generation_result = await this.provider.llmClient.callLLMWithSchema(
-                    this.chat_history, 
+                    this.chat_history,
                     this.generation_schema
                 );
-                
+
                 this.chat_history.push({
-                    "role": "assistant", 
+                    "role": "assistant",
                     "content": JSON.stringify(generation_result)
                 });
             } catch (e) {
@@ -139,7 +140,7 @@ class OptimizedAIAgent {
             this.on_step_update('execution_start', 'Executing generated logic with test cases...');
             const test_cases = generation_result.test_cases || [];
             const logic_structure = generation_result.logic_structure || generation_result.blocks || [];
-            
+
             const execution_output = await this.provider.executeLocalLogic(
                 logic_structure,
                 test_cases
@@ -152,7 +153,7 @@ class OptimizedAIAgent {
                 test_cases,
                 execution_output
             );
-            
+
             let verification_result;
             try {
                 verification_result = await this.provider.llmClient.callLLMWithSchema(
@@ -184,8 +185,9 @@ class OptimizedAIAgent {
             } else {
                 this.on_step_update('verification_failed', verification_result.message || "Unknown error during verification");
                 last_error_description = verification_result.message || "Unknown error during verification";
+                last_error_description += "\nRecommendation: " + verification_result.recommendation || "";
                 console.log(`Verification error: ${last_error_description}`);
-                
+
                 if (cycle === this.max_cycles - 1) {
                     final_result = {
                         status: "failed",
@@ -195,7 +197,7 @@ class OptimizedAIAgent {
                 }
             }
         }
-        
+
         this.on_step_update('end', 'Processing complete.');
 
         return this.generate_user_summary(final_result);
@@ -203,9 +205,20 @@ class OptimizedAIAgent {
 
     get_system_instruction() {
         const toolsList = typeof window !== 'undefined' && window.TOOLS ? window.TOOLS : (typeof TOOLS !== 'undefined' ? TOOLS : []);
+        const lang = (typeof LANG_EN !== 'undefined') ? LANG_EN : {};
+
         const toolsDesc = toolsList.map(t => {
-            const params = t.params ? t.params.map(p => `${p.id} (${p.type}): ${p.label || ''}`).join(', ') : 'None';
-            return `- ${t.id}: ${t.description || t.title}\n  Params: ${params}`;
+            const params = t.params ? t.params.map(p => {
+                const label = lang[p.label] || p.label || '';
+                let typeStr = p.type;
+                if (p.type === 'select' && p.options) {
+                    const opts = p.options.map(o => `${o.v}: ${lang[o.l] || o.l}`).join(', ');
+                    typeStr += ` [${opts}]`;
+                }
+                return `${p.id} (${typeStr}): ${label}`;
+            }).join(', ') : 'None';
+            const desc = lang[t.description] || t.description || lang[t.title] || t.title || '';
+            return `- ${t.id}: ${desc}\n  Params: ${params}`;
         }).join('\n');
 
         return `You are an AI assistant for StringLOM, a visual data processing pipeline tool.
@@ -237,7 +250,7 @@ IMPORTANT RULES:
         } else {
             prompt += `Please generate a new chain of blocks to achieve the User Task.`;
         }
-        
+
         prompt += `\n\nRemember, your output MUST be a JSON object containing "test_cases" and "logic_structure" properties. For example:
 {
   "test_cases": ["test line 1", "test line 2"],
@@ -251,56 +264,98 @@ IMPORTANT RULES:
     }
 
     create_verification_prompt(user_task, test_cases, execution_output) {
-        return `You need to verify if the generated chain successfully solves the user's task.
+        const outputForPrompt = execution_output.status === 'ok'
+            ? execution_output.final_output
+            : execution_output;
 
+        return `### TASK TO VERIFY
 User Task: ${user_task}
 
-Test Cases used:
+### TEST INPUT
 ${JSON.stringify(test_cases, null, 2)}
 
-Execution Output:
-${JSON.stringify(execution_output, null, 2)}
+### ACTUAL EXECUTION OUTPUT
+${JSON.stringify(outputForPrompt, null, 2)}
 
-Evaluate if the output matches the expected result for the user's task.
-Respond with a JSON object:
-{
-  "status": "ok" | "error",
-  "message": "Detailed description of the error if status is error, otherwise empty.",
-  "summary": "Short summary of what was achieved or what failed."
-}
-IMPORTANT: Your 'message' and 'summary' fields MUST be in the same language as the original User Task.
-ONLY return the JSON object.`;
+### VERIFICATION PROTOCOL
+1. DATA INTEGRITY CHECK FIRST: Evaluate whether the User Task is unambiguous and the Test Input is sufficient, correctly structured, and logically aligned with the goal.
+2. If the User Task or Test Input contains contradictions, missing context, invalid formats, or makes verification impossible → set "status": "test_data_error".
+3. If data is valid but the *final_output* array deviates from the task requirements (wrong content, incorrect order, missing/extra items, or unprocessed results) → set "status": "validation_error".
+4. If data is valid and *final_output* matches the task exactly in content and order → set "status": "ok".
+5. "message": Precisely describe the discrepancy or data flaw. Use empty string "" if "ok".
+6. "summary": Provide a strict 1-sentence conclusion.
+7. "recommendation": Give a concrete, actionable step to resolve the issue (e.g., fix test data format, clarify task constraints, or adjust execution logic). Use empty string "" if "ok".
+8. All text fields ("message", "summary", "recommendation") MUST be written in english.
+
+IMPORTANT: Never guess expected outputs when test data is flawed. Always flag data issues first. Return ONLY valid JSON.`;
+
+        /*
+                return `You need to verify if the generated chain successfully solves the user's task.
+        
+        User Task: ${user_task}
+        
+        Test Cases used:
+        ${JSON.stringify(test_cases, null, 2)}
+        
+        Execution Output:
+        ${JSON.stringify(execution_output, null, 2)}
+        
+        Evaluate if the output matches the expected result for the user's task.
+        Respond with a JSON object:
+        {
+          "status": "ok" | "error",
+          "message": "Detailed description of the error if status is error, otherwise empty.",
+          "summary": "Short summary of what was achieved or what failed."
+        }
+        IMPORTANT: Your 'message' and 'summary' fields MUST be in the same language as the original User Task.
+        ONLY return the JSON object.`;
+        */
     }
-
     create_fix_prompt(error_description) {
-        return `The previous generation failed verification with the following error:
+        return `The previous generation failed verification due to the following error:
 ${error_description}
 
-Please fix the logic_structure and return the corrected JSON object containing "test_cases" and "logic_structure".`;
+Task: Precisely correct the logic_structure to resolve this exact error while preserving all previously valid components.
+
+Requirements:
+1. Root Cause Analysis: Identify the specific flaw in the previous output that triggered the error.
+2. Targeted Fix: Modify ONLY the problematic sections. Do NOT rewrite, refactor, or alter correctly functioning parts.
+3. Consistency: Ensure "test_cases" remain fully aligned with the updated "logic_structure".
+4. Pre-Output Validation: Internally verify that the corrected output would pass the original verification check before returning.
+5. Strict JSON Output: Return ONLY a valid JSON object containing exactly two keys: "logic_structure" and "test_cases". Do NOT include markdown, code blocks, explanations, or any extra text. Ensure strict JSON syntax compliance (double quotes, no trailing commas, proper escaping).
+
+Return the corrected JSON now.`;
     }
 
     generate_user_summary(final_result) {
         if (!final_result) {
             return {
                 status: "failed",
-                message: "Unknown error occurred during AI generation."
+                message: "Не удалось получить результат генерации (неизвестная ошибка)."
             };
         }
 
         if (final_result.status === "success") {
-            let detailMessage = final_result.verification_summary || "Chain successfully generated.";
+            let message = "";
             if (final_result.execution_output && final_result.execution_output.final_output) {
-                detailMessage += "\n\nTest Output:\n" + JSON.stringify(final_result.execution_output.final_output, null, 2);
+                message = final_result.execution_output.final_output.join('\n');
+            }
+            if (final_result.verification_summary) {
+                message += (message ? "\n\n" : "") + final_result.verification_summary;
             }
             return {
                 status: "success",
-                message: detailMessage,
+                message: message.trim(),
                 chain: final_result.structure
             };
         } else {
+            let errorMsg = `Ошибка: ${final_result.reason || "неизвестно"}`;
+            if (final_result.last_error) {
+                errorMsg += `\nПодробности: ${final_result.last_error}`;
+            }
             return {
                 status: "failed",
-                message: `Task failed: ${final_result.reason}. Last error: ${final_result.last_error}`
+                message: errorMsg.trim()
             };
         }
     }

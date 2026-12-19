@@ -178,6 +178,8 @@ class QwenProvider(BaseProvider):
         except:
             return JSONResponse(content={"error": "Invalid response from provider", "text": r.text}, status_code=r.status_code)
 
+import litellm
+
 # --- FastAPI App ---
 app = FastAPI()
 
@@ -233,6 +235,22 @@ async def proxy(request: Request):
     headers = dict(request.headers)
     body = await request.json() if method in ["POST", "PUT"] else None
     return await qwen_provider.proxy_request(target_url, method, headers, body)
+
+@app.post(f"/{API_UUID}/litellm/completion")
+async def litellm_completion(body: Dict):
+    try:
+        # Run acompletion. It supports model, messages, api_key, api_base, etc.
+        response = await litellm.acompletion(**body)
+        # Handle both Pydantic v1 and v2 responses
+        if hasattr(response, 'model_dump'):
+            return response.model_dump()
+        if hasattr(response, 'dict'):
+            return response.dict()
+        return response
+    except Exception as e:
+        logger.error(f"LiteLLM completion error: {str(e)}")
+        return JSONResponse(content={"error": str(e)}, status_code=500)
+
 
 if __name__ == "__main__":
     print(f"\n🚀 StringLOM Proxy started!")
