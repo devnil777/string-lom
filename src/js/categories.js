@@ -12,6 +12,10 @@ const TOOL_CATEGORIES = [
         tools: ['sort', 'reverse', 'shuffle', 'compare']
     },
     {
+        title: 'cat_math',
+        tools: ['math']
+    },
+    {
         title: 'cat_text_transform',
         tools: ['case', 'trim', 'wrapper']
     },

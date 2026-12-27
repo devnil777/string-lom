@@ -152,6 +152,96 @@ const TOOLS = [
         }
     },
     {
+        id: 'math',
+        title: 'tool_math_title',
+        icon: 'fas fa-calculator',
+        description: 'tool_math_desc',
+        long_description: 'tool_math_long_desc',
+        params: [
+            {
+                id: 'operation', type: 'select', label: 'tool_math_operation', options: [
+                    { v: 'summary', l: 'tool_math_summary' },
+                    { v: 'min', l: 'tool_math_min' },
+                    { v: 'max', l: 'tool_math_max' },
+                    { v: 'average', l: 'tool_math_average' },
+                    { v: 'sum', l: 'tool_math_sum' },
+                    { v: 'count', l: 'tool_math_count' }
+                ], value: 'summary'
+            }
+        ],
+        process: (lines, params) => {
+            const numbers = [];
+            for (let index = 0; index < lines.length; index++) {
+                const raw = String(lines[index] ?? '').trim();
+                if (!raw) continue;
+
+                const normalized = raw.replace(',', '.');
+                if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) {
+                    return { result: [`${i18n.t('tool_math_invalid_number')}: ${index + 1}`], error: true };
+                }
+
+                const number = Number(normalized);
+                if (!Number.isFinite(number)) {
+                    return { result: [`${i18n.t('tool_math_invalid_number')}: ${index + 1}`], error: true };
+                }
+                numbers.push(number);
+            }
+
+            const operation = params.operation || 'summary';
+            const format = value => {
+                const rounded = Number(value.toPrecision(15));
+                return Object.is(rounded, -0) ? '0' : String(rounded);
+            };
+
+            if (operation === 'count') return { result: [String(numbers.length)], stats: {} };
+            if (operation === 'sum' && numbers.length === 0) return { result: ['0'], stats: {} };
+            if (numbers.length === 0 && operation !== 'summary') {
+                return { result: [i18n.t('tool_math_no_numbers')], error: true };
+            }
+            if (numbers.length === 0) {
+                return {
+                    result: [
+                        `${i18n.t('tool_math_min')}: ${i18n.t('tool_math_empty_value')}`,
+                        `${i18n.t('tool_math_max')}: ${i18n.t('tool_math_empty_value')}`,
+                        `${i18n.t('tool_math_average')}: ${i18n.t('tool_math_empty_value')}`,
+                        `${i18n.t('tool_math_sum')}: 0`,
+                        `${i18n.t('tool_math_count')}: 0`
+                    ],
+                    stats: {}
+                };
+            }
+
+            const minimum = numbers.reduce((result, number) => Math.min(result, number), Infinity);
+            const maximum = numbers.reduce((result, number) => Math.max(result, number), -Infinity);
+            const sum = numbers.reduce((result, number) => result + number, 0);
+            if (!Number.isFinite(sum)) {
+                return { result: [i18n.t('tool_math_overflow')], error: true };
+            }
+            const values = {
+                min: minimum,
+                max: maximum,
+                average: sum / numbers.length,
+                sum,
+                count: numbers.length
+            };
+
+            if (operation !== 'summary' && Object.prototype.hasOwnProperty.call(values, operation)) {
+                return { result: [format(values[operation])], stats: {} };
+            }
+
+            return {
+                result: [
+                    `${i18n.t('tool_math_min')}: ${format(minimum)}`,
+                    `${i18n.t('tool_math_max')}: ${format(maximum)}`,
+                    `${i18n.t('tool_math_average')}: ${format(values.average)}`,
+                    `${i18n.t('tool_math_sum')}: ${format(sum)}`,
+                    `${i18n.t('tool_math_count')}: ${numbers.length}`
+                ],
+                stats: {}
+            };
+        }
+    },
+    {
         id: 'reverse',
         title: 'tool_reverse_title',
         icon: 'fas fa-arrows-alt-v',
